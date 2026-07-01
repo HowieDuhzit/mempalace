@@ -49,8 +49,41 @@ SKIP_DIRS = {
     "dist",
     "build",
     ".next",
+    ".nuxt",
+    ".svelte-kit",
+    ".astro",
+    ".cache",
+    ".parcel-cache",
+    ".turbo",
+    ".yarn",
+    ".pnpm-store",
+    ".gradle",
+    ".idea",
+    ".vscode",
+    "target",
+    "out",
     "coverage",
     ".mempalace",
+}
+
+SKIP_FILENAMES = {
+    "mempalace.yaml",
+    "mempalace.yml",
+    "mempal.yaml",
+    "mempal.yml",
+    ".gitignore",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "bun.lock",
+    "bun.lockb",
+    "compile_commands.json",
+    "kconfig_menus.json",
+}
+
+SKIP_SUFFIXES = {
+    ".min.js",
+    ".min.css",
+    ".map",
 }
 
 CHUNK_SIZE = 800  # chars per drawer
@@ -293,15 +326,9 @@ def scan_project(project_dir: str) -> list:
         for filename in filenames:
             filepath = Path(root) / filename
             if filepath.suffix.lower() in READABLE_EXTENSIONS:
-                # Skip config files
-                if filename in (
-                    "mempalace.yaml",
-                    "mempalace.yml",
-                    "mempal.yaml",
-                    "mempal.yml",
-                    ".gitignore",
-                    "package-lock.json",
-                ):
+                if filename in SKIP_FILENAMES:
+                    continue
+                if any(filename.endswith(suffix) for suffix in SKIP_SUFFIXES):
                     continue
                 files.append(filepath)
     return files

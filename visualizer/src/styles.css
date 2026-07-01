@@ -1,0 +1,442 @@
+:root {
+  color-scheme: dark;
+  font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --bg-1: #050816;
+  --bg-2: #091425;
+  --bg-3: rgba(7, 16, 32, 0.84);
+  --panel-border: rgba(159, 227, 255, 0.15);
+  --panel-glow: rgba(72, 187, 255, 0.18);
+  --text-1: #eef6ff;
+  --text-2: #a8bfd7;
+  --accent: #7dd3fc;
+  --accent-soft: rgba(125, 211, 252, 0.12);
+  --accent-strong: #8be9fd;
+  --hud-bg: rgba(5, 8, 22, 0.75);
+  --hud-border: rgba(125, 211, 252, 0.25);
+  --hud-glow: rgba(125, 211, 252, 0.15);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  color: var(--text-1);
+  background: var(--bg-1);
+  overflow: hidden;
+}
+
+#root {
+  min-height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+.app-shell {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.app-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 120%, rgba(125, 211, 252, 0.08), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 80% 20%, rgba(192, 132, 252, 0.06), transparent 50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.theme-aurora {
+  --bg-1: #041019;
+  --bg-2: #0c2532;
+  --panel-border: rgba(153, 246, 228, 0.16);
+  --panel-glow: rgba(244, 114, 182, 0.16);
+  --accent: #99f6e4;
+  --accent-soft: rgba(153, 246, 228, 0.14);
+  --accent-strong: #f0abfc;
+  --hud-bg: rgba(4, 16, 25, 0.75);
+  --hud-border: rgba(153, 246, 228, 0.25);
+  --hud-glow: rgba(153, 246, 228, 0.15);
+}
+
+.theme-solaris {
+  --bg-1: #140c08;
+  --bg-2: #27140f;
+  --panel-border: rgba(251, 146, 60, 0.16);
+  --panel-glow: rgba(253, 186, 116, 0.18);
+  --accent: #fdba74;
+  --accent-soft: rgba(253, 186, 116, 0.12);
+  --accent-strong: #fb923c;
+  --hud-bg: rgba(20, 12, 8, 0.75);
+  --hud-border: rgba(251, 146, 60, 0.25);
+  --hud-glow: rgba(251, 146, 60, 0.15);
+}
+
+.hud-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.hud-canvas canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  cursor: pointer;
+}
+
+.app-shell:not(.fly-mode) .hud-canvas canvas,
+.app-shell.fly-mode.pointer-locked .hud-canvas canvas {
+  cursor: default;
+}
+
+.hud-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 8, 22, 0.9);
+  z-index: 100;
+}
+
+.hud-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  color: var(--text-2);
+}
+
+.hud-loading-spinner {
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--hud-border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.hud-error {
+  padding: 20px 28px;
+  background: rgba(248, 113, 113, 0.15);
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  border-radius: 12px;
+  color: #fecaca;
+  font-family: "IBM Plex Mono", monospace;
+}
+
+.hud-top-left {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  z-index: 10;
+}
+
+.hud-stats {
+  display: flex;
+  gap: 2px;
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-border);
+  border-radius: 8px;
+  padding: 4px;
+  backdrop-filter: blur(12px);
+}
+
+.hud-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.hud-stat-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-2);
+}
+
+.hud-stat-value {
+  font-size: 1.1rem;
+  font-weight: 600;
+  font-family: "IBM Plex Mono", monospace;
+  color: var(--accent);
+}
+
+.hud-top-right {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 10;
+  display: flex;
+  gap: 10px;
+}
+
+.hud-presets {
+  display: flex;
+  gap: 6px;
+}
+
+.hud-btn {
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-border);
+  border-radius: 8px;
+  padding: 10px 16px;
+  color: var(--text-1);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  backdrop-filter: blur(12px);
+}
+
+.hud-btn:hover {
+  background: rgba(125, 211, 252, 0.12);
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.hud-btn:active {
+  transform: translateY(0);
+}
+
+.hud-btn-label {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.7rem;
+}
+
+.hud-btn-toggle {
+  padding: 8px 12px;
+  font-size: 0.7rem;
+}
+
+.hud-btn-toggle.active {
+  background: rgba(125, 211, 252, 0.2);
+  border-color: var(--accent);
+  box-shadow: 0 0 20px var(--hud-glow);
+}
+
+.hud-bottom-left {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  z-index: 10;
+}
+
+.hud-controls {
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-border);
+  border-radius: 10px;
+  padding: 12px 16px;
+  backdrop-filter: blur(12px);
+  min-width: 200px;
+}
+
+.hud-controls-title {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--text-2);
+  margin-bottom: 10px;
+}
+
+.hud-controls-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+}
+
+.hud-control-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+.hud-control-item kbd {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.65rem;
+  color: var(--text-1);
+}
+
+.hud-bottom-right {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  z-index: 10;
+}
+
+.hud-effects {
+  display: flex;
+  gap: 6px;
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-border);
+  border-radius: 8px;
+  padding: 6px;
+  backdrop-filter: blur(12px);
+}
+
+.hud-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.hud-crosshair {
+  width: 24px;
+  height: 24px;
+  position: relative;
+}
+
+.hud-crosshair::before,
+.hud-crosshair::after {
+  content: "";
+  position: absolute;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.hud-crosshair::before {
+  width: 12px;
+  height: 2px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.hud-crosshair::after {
+  width: 2px;
+  height: 12px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.hud-crosshair-dot {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: var(--accent);
+  border-radius: 50%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.hud-fly-indicator {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 20px;
+  background: rgba(125, 211, 252, 0.15);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  animation: pulse-border 2s ease-in-out infinite;
+}
+
+@keyframes pulse-border {
+  0%, 100% { box-shadow: 0 0 10px var(--hud-glow); }
+  50% { box-shadow: 0 0 25px var(--accent); }
+}
+
+.hud-fly-indicator span {
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: var(--accent);
+}
+
+.hud-fly-indicator small {
+  font-size: 0.65rem;
+  color: var(--text-2);
+}
+
+.hud-selection {
+  position: absolute;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-border);
+  border-radius: 12px;
+  padding: 14px 20px;
+  text-align: center;
+  backdrop-filter: blur(12px);
+  min-width: 220px;
+}
+
+.hud-selection-type {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+.hud-selection-name {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--text-1);
+  margin-bottom: 6px;
+}
+
+.hud-selection-meta {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+.fly-mode {
+  cursor: none;
+}
+
+.fly-mode .hud-canvas {
+  cursor: none;
+}
+
+@media (max-width: 768px) {
+  .hud-stats {
+    flex-wrap: wrap;
+    max-width: 180px;
+  }
+  
+  .hud-stat {
+    padding: 6px 10px;
+  }
+  
+  .hud-controls {
+    display: none;
+  }
+  
+  .hud-selection {
+    bottom: 70px;
+    min-width: 180px;
+    padding: 10px 14px;
+  }
+}

@@ -21,6 +21,7 @@ import sys
 import json
 import logging
 import hashlib
+import time
 from datetime import datetime
 
 from .config import MempalaceConfig
@@ -37,11 +38,30 @@ logger = logging.getLogger("mempalace_mcp")
 
 _config = MempalaceConfig()
 
+_METADATA_BATCH_SIZE = 1000
+_AGGREGATE_CACHE = {
+    "count": None,
+    "built_at": 0.0,
+    "wings": None,
+    "rooms": None,
+    "taxonomy": None,
+}
+_AGGREGATE_CACHE_TTL = 30.0
+_CHROMA_CLIENT = None
+
+
+def _get_chroma_client():
+    """Return a persistent ChromaDB client, reusing if possible."""
+    global _CHROMA_CLIENT
+    if _CHROMA_CLIENT is None:
+        _CHROMA_CLIENT = chromadb.PersistentClient(path=_config.palace_path)
+    return _CHROMA_CLIENT
+
 
 def _get_collection(create=False):
     """Return the ChromaDB collection, or None on failure."""
     try:
-        client = chromadb.PersistentClient(path=_config.palace_path)
+        client = _get_chroma_client()
         if create:
             return client.get_or_create_collection(_config.collection_name)
         return client.get_collection(_config.collection_name)
@@ -57,6 +77,69 @@ def _no_palace():
     }
 
 
+def _iter_metadatas(col, where: dict | None = None):
+    """Yield metadata rows from Chroma in bounded batches."""
+    offset = 0
+
+    while True:
+        kwargs = {
+            "limit": _METADATA_BATCH_SIZE,
+            "offset": offset,
+            "include": ["metadatas"],
+        }
+        if where:
+            kwargs["where"] = where
+
+        batch = col.get(**kwargs)
+        metadatas = batch.get("metadatas") or []
+        if not metadatas:
+            break
+
+        for metadata in metadatas:
+            yield metadata
+
+        ids = batch.get("ids") or []
+        if len(ids) < _METADATA_BATCH_SIZE:
+            break
+        offset += len(ids)
+
+
+def _get_aggregates(col):
+    """Return cached wing, room, and taxonomy aggregates for the collection."""
+    cached_taxonomy = _AGGREGATE_CACHE["taxonomy"]
+    if cached_taxonomy is not None and (
+        time.time() - _AGGREGATE_CACHE["built_at"] < _AGGREGATE_CACHE_TTL
+    ):
+        return (
+            _AGGREGATE_CACHE["count"],
+            _AGGREGATE_CACHE["wings"],
+            _AGGREGATE_CACHE["rooms"],
+            cached_taxonomy,
+        )
+
+    count = col.count()
+
+    wings = {}
+    rooms = {}
+    taxonomy = {}
+
+    for metadata in _iter_metadatas(col):
+        wing = metadata.get("wing", "unknown")
+        room = metadata.get("room", "unknown")
+        wings[wing] = wings.get(wing, 0) + 1
+        rooms[room] = rooms.get(room, 0) + 1
+        if wing not in taxonomy:
+            taxonomy[wing] = {}
+        taxonomy[wing][room] = taxonomy[wing].get(room, 0) + 1
+
+    _AGGREGATE_CACHE["count"] = count
+    _AGGREGATE_CACHE["built_at"] = time.time()
+    _AGGREGATE_CACHE["wings"] = wings
+    _AGGREGATE_CACHE["rooms"] = rooms
+    _AGGREGATE_CACHE["taxonomy"] = taxonomy
+    return count, wings, rooms, taxonomy
+
+
 # ==================== READ TOOLS ====================
 
 
@@ -64,17 +147,12 @@ def tool_status():
     col = _get_collection()
     if not col:
         return _no_palace()
-    count = col.count()
-    wings = {}
-    rooms = {}
     try:
-        all_meta = col.get(include=["metadatas"])["metadatas"]
-        for m in all_meta:
-            w = m.get("wing", "unknown")
-            r = m.get("room", "unknown")
-            wings[w] = wings.get(w, 0) + 1
-            rooms[r] = rooms.get(r, 0) + 1
+        count, wings, rooms, _ = _get_aggregates(col)
     except Exception:
+        count = col.count()
+        wings = {}
+        rooms = {}
         pass
     return {
         "total_drawers": count,
@@ -123,13 +201,11 @@ def tool_list_wings():
     col = _get_collection()
     if not col:
         return _no_palace()
-    wings = {}
     try:
-        all_meta = col.get(include=["metadatas"])["metadatas"]
-        for m in all_meta:
-            w = m.get("wing", "unknown")
-            wings[w] = wings.get(w, 0) + 1
+        _, wings, _, _ = _get_aggregates(col)
+        wings = dict(wings)
     except Exception:
+        wings = {}
         pass
     return {"wings": wings}
 
@@ -140,13 +216,12 @@ def tool_list_rooms(wing: str = None):
         return _no_palace()
     rooms = {}
     try:
-        kwargs = {"include": ["metadatas"]}
         if wing:
-            kwargs["where"] = {"wing": wing}
-        all_meta = col.get(**kwargs)["metadatas"]
-        for m in all_meta:
-            r = m.get("room", "unknown")
-            rooms[r] = rooms.get(r, 0) + 1
+            _, _, _, taxonomy = _get_aggregates(col)
+            rooms = dict(taxonomy.get(wing, {}))
+        else:
+            _, _, rooms, _ = _get_aggregates(col)
+            rooms = dict(rooms)
     except Exception:
         pass
     return {"wing": wing or "all", "rooms": rooms}
@@ -156,16 +231,11 @@ def tool_get_taxonomy():
     col = _get_collection()
     if not col:
         return _no_palace()
-    taxonomy = {}
     try:
-        all_meta = col.get(include=["metadatas"])["metadatas"]
-        for m in all_meta:
-            w = m.get("wing", "unknown")
-            r = m.get("room", "unknown")
-            if w not in taxonomy:
-                taxonomy[w] = {}
-            taxonomy[w][r] = taxonomy[w].get(r, 0) + 1
+        _, _, _, taxonomy = _get_aggregates(col)
+        taxonomy = {wing: dict(room_counts) for wing, room_counts in taxonomy.items()}
     except Exception:
+        taxonomy = {}
         pass
     return {"taxonomy": taxonomy}
 
